@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>欠帶學習材料記錄系統</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --bg: #f4f7f6; --success: #27ae60; --danger: #e74c3c; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: var(--bg); margin: 0; padding: 20px; font-size: 1.15em; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 35px; border-radius: 15px; position: relative; box-shadow: 0 5px 25px rgba(0,0,0,0.1); min-height: 85vh; }
+        
+        /* 設定圖標 */
+        .settings-icon { position: absolute; top: 25px; right: 25px; font-size: 1.6em; cursor: pointer; background: #eee; padding: 10px; border-radius: 50%; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; transition: 0.3s; z-index: 10; }
+        .settings-icon:hover { background: #ddd; transform: rotate(45deg); }
+
+        h1 { text-align: center; color: var(--primary); margin-bottom: 40px; border-bottom: 3px solid var(--primary); padding-bottom: 15px; }
+        .nav-buttons { display: flex; gap: 20px; justify-content: center; margin-bottom: 35px; }
+        .btn { padding: 14px 30px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1em; transition: 0.2s; }
+        .btn-main { background: var(--primary); color: white; }
+        .btn-sub { background: var(--accent); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-export { background: #8e44ad; color: white; }
+
+        .page { display: none; padding-top: 15px; }
+        .active { display: block; }
+
+        .card { background: #f9f9f9; padding: 25px; border-radius: 12px; border: 1px solid #ddd; margin-bottom: 25px; }
+        .input-group { display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+        input, select, textarea { padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1em; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; font-size: 0.95em; }
+        th, td { border: 1px solid #ddd; padding: 15px; text-align: left; }
+        th { background: #f2f2f2; color: #222; font-weight: bold; }
+
+        /* 記錄頁面佈局 */
+        .student-row { border: 2px solid #eee; margin-bottom: 15px; padding: 20px; border-radius: 12px; display: grid; grid-template-columns: 200px 1fr; align-items: center; transition: background-color 0.2s; }
+        .is-missing { background-color: #fff1f0 !important; border-color: #ffa39e !important; }
+        .opt-label { cursor: pointer; display: inline-flex; align-items: center; gap: 10px; margin-right: 25px; font-weight: bold; }
+        .opt-label input { transform: scale(1.4); }
+        
+        .bottom-submit { position: sticky; bottom: 25px; width: 100%; padding: 25px; font-size: 1.5em; background: var(--success); color: white; margin-top: 40px; cursor: pointer; border: none; border-radius: 12px; box-shadow: 0 -8px 20px rgba(0,0,0,0.15); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="settings-icon" onclick="openAuth('setting')" title="系統設定">⚙️</div>
+    <h1>📚 欠帶學習材料記錄</h1>
+
+    <div class="nav-buttons">
+        <button class="btn btn-main" onclick="openAuth('admin')">管理者頁面</button>
+        <button class="btn btn-sub" onclick="showPage('record')">記錄欠書/筆記簿</button>
+    </div>
+
+    <div id="authPage" class="page" style="text-align: center; padding: 60px;">
+        <h3 id="authTitle" style="font-size: 1.5em; margin-bottom: 30px;"></h3>
+        <input type="password" id="authPwd" placeholder="請輸入密碼" style="text-align:center; font-size: 1.3em; width: 300px;">
+        <div style="margin-top:25px;">
+            <button class="btn btn-main" style="width: 200px;" onclick="processAuth()">登入</button>
+        </div>
+    </div>
+
+    <div id="settingsPage" class="page">
+        <h2>🛠️ 系統總設定</h2>
+        <div class="card">
+            <h4>建立新管理者帳戶</h4>
+            <div class="input-group">
+                <input type="text" id="newAdminName" placeholder="名稱">
+                <input type="password" id="newAdminPwd" placeholder="密碼">
+                <button class="btn btn-sub" onclick="createAdmin()">確認建立</button>
+            </div>
+            <div id="adminListDisplay"></div>
+        </div>
+        <div class="card">
+            <h4>全校欠帶記錄總覽</h4>
+            <div style="max-height: 450px; overflow-y: auto;">
+                <table id="globalLogTable">
+                    <thead>
+                        <tr>
+                            <th>管理者</th>
+                            <th>日期</th>
+                            <th>班別</th>
+                            <th>科目</th>
+                            <th>學生姓名</th>
+                            <th>項目</th>
+                        </tr>
+                    </thead>
+                    <tbody id="globalLogBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminPage" class="page">
+        <h2 id="currentAdminDisplay" style="color: var(--accent);"></h2>
+        <div class="card">
+            <h4>1. 匯入班級名單</h4>
+            <div class="input-group">
+                <input type="text" id="impCls" placeholder="班別">
+                <input type="text" id="impSub" placeholder="科目">
+                <button class="btn btn-sub" onclick="importData()">匯入</button>
+            </div>
+            <textarea id="impRaw" style="width:100%; height:100px;" placeholder="格式：01張三"></textarea>
+        </div>
+        
+        <div class="card">
+            <h4>2. 委任科長</h4>
+            <div class="input-group">
+                <select id="selClsSub"></select>
+                <input type="text" id="monId" placeholder="科長學號">
+                <button class="btn btn-sub" onclick="addMonitor()">委任</button>
+            </div>
+            <div id="monListDisplay" style="font-size: 0.9em; padding: 10px; background: #eee; border-radius: 5px;"></div>
+        </div>
+
+        <div class="card">
+            <h4>3. 記錄管理與搜尋</h4>
+            <div class="input-group">
+                <input type="date" id="fDate" onchange="renderAdminLogs()">
+                <input type="text" id="fCls" placeholder="班別" oninput="renderAdminLogs()" style="width:80px;">
+                <input type="text" id="fSub" placeholder="科目" oninput="renderAdminLogs()" style="width:80px;">
+                <input type="text" id="fName" placeholder="姓名" oninput="renderAdminLogs()">
+                <button class="btn btn-export" onclick="exportCSV()">匯出 CSV</button>
+            </div>
+            <div style="max-height: 500px; overflow-y: auto;">
+                <table>
+                    <thead>
+                        <tr><th>日期</th><th>班別</th><th>科目</th><th>姓名</th><th>項目</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="adminLogBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="recordPage" class="page">
+        <div id="monLogin" style="text-align:center; padding: 60px;">
+            <h3 style="font-size: 1.5em; margin-bottom: 30px;">科長登入</h3>
+            <input type="text" id="loginPwd" placeholder="請輸入密碼" style="text-align:center; font-size: 1.3em; width: 300px;">
+            <div style="margin-top:25px;">
+                <button class="btn btn-sub" style="width: 200px;" onclick="loginMonitor()">進入</button>
+            </div>
+        </div>
+        <div id="subChoice" style="display:none; text-align:center; padding: 30px;">
+            <h3>請選擇科目：</h3>
+            <div id="subBtnGroup"></div>
+        </div>
+        <div id="recordContent" style="display:none;">
+            <h2 id="dutyTitle" style="text-align:center; color:var(--accent);"></h2>
+            <div id="studentListArea"></div>
+            <button class="bottom-submit" onclick="submitBatch()">✅ 確認並提交記錄</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('edu_system_v6')) || { admins: {} };
+    let authMode = ""; 
+    let activeAdmin = "";
+
+    function save() { localStorage.setItem('edu_system_v6', JSON.stringify(db)); }
+
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id + 'Page').classList.add('active');
+        if(id === 'record') {
+            document.getElementById('monLogin').style.display = 'block';
+            document.getElementById('subChoice').style.display = 'none';
+            document.getElementById('recordContent').style.display = 'none';
+            document.getElementById('loginPwd').value = "";
+        }
+    }
+
+    function openAuth(mode) {
+        authMode = mode;
+        document.getElementById('authTitle').innerText = (mode === 'setting' ? "系統設定驗證" : "管理者登入");
+        document.getElementById('authPwd').value = "";
+        showPage('auth');
+    }
+
+    function processAuth() {
+        const pwd = document.getElementById('authPwd').value;
+        if (authMode === 'setting') {
+            if (pwd === 'gosetting') {
+                showPage('settings');
+                renderAdminList();
+                renderGlobalLogs();
+            } else { alert('驗證失敗'); }
+        } else {
+            let found = Object.keys(db.admins).find(name => db.admins[name].pwd === pwd);
+            if (found) {
+                activeAdmin = found;
+                document.getElementById('currentAdminDisplay').innerText = `管理者：${found}`;
+                showPage('admin');
+                refreshAdminUI();
+            } else { alert('無效密碼'); }
+        }
+    }
+
+    // 管理者列表
+    function renderAdminList() {
+        const div = document.getElementById('adminListDisplay');
+        div.innerHTML = Object.keys(db.admins).map(n => `
+            <div style="display:flex; justify-content:space-between; align-items:center; background:white; padding:10px; margin-top:5px; border-radius:5px;">
+                <span>👤 ${n}</span>
+                <button class="btn-danger" style="padding:3px 10px; font-size:0.8em;" onclick="delAdmin('${n}')">刪除</button>
+            </div>
+        `).join('') || "尚無帳戶";
+    }
+
+    function createAdmin() {
+        const n = document.getElementById('newAdminName').value.trim();
+        const p = document.getElementById('newAdminPwd').value.trim();
+        if(!n || !p) return;
+        db.admins[n] = { pwd: p, classes: {}, monitors: {}, logs: [] };
+        save();
+        renderAdminList();
+    }
+
+    function delAdmin(n) {
+        if(confirm(`確定刪除 ${n}？`) && prompt("輸入 gosetting 確認：") === 'gosetting') {
+            delete db.admins[n];
+            save();
+            renderAdminList();
+        }
+    }
+
+    // 全校總覽對齊修正
+    function renderGlobalLogs() {
+        let all = [];
+        for (let aName in db.admins) {
+            db.admins[aName].logs.forEach(l => { all.push({ ...l, admin: aName }); });
+        }
+        all.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        document.getElementById('globalLogBody').innerHTML = all.map(l => {
+            const p = l.classSub.split('-');
+            return `<tr>
+                <td>${l.admin}</td><td>${l.date}</td>
+                <td>${p[0] || ""}</td><td>${p[1] || ""}</td>
+                <td>${l.name}</td><td>${l.item}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    // 管理者個人頁面
+    function refreshAdminUI() {
+        const adm = db.admins[activeAdmin];
+        document.getElementById('selClsSub').innerHTML = Object.keys(adm.classes).map(k => `<option value="${k}">${k}</option>`).join('');
+        document.getElementById('monListDisplay').innerHTML = "<strong>目前委任：</strong>" + 
+            Object.entries(adm.monitors).map(([k, v]) => `<br>• ${k}: 學號 ${v.join(', ')}`).join('') || " (無)";
+        renderAdminLogs();
+    }
+
+    function importData() {
+        const c = document.getElementById('impCls').value.toUpperCase().trim();
+        const s = document.getElementById('impSub').value.trim();
+        const raw = document.getElementById('impRaw').value;
+        if(!c || !s || !raw) return;
+        const students = raw.split('\n').filter(l => l.trim()).map(line => {
+            const m = line.match(/(\d+)\s*(.*)/);
+            return m ? { id: m[1], name: m[2].trim() } : null;
+        }).filter(x => x);
+        db.admins[activeAdmin].classes[`${c}-${s}`] = students;
+        save();
+        refreshAdminUI();
+        alert("匯入成功");
+    }
+
+    function addMonitor() {
+        const k = document.getElementById('selClsSub').value;
+        const id = document.getElementById('monId').value.trim();
+        if(!id) return;
+        if(!db.admins[activeAdmin].monitors[k]) db.admins[activeAdmin].monitors[k] = [];
+        db.admins[activeAdmin].monitors[k].push(id);
+        save();
+        refreshAdminUI();
+    }
+
+    function renderAdminLogs() {
+        const adm = db.admins[activeAdmin];
+        const d = document.getElementById('fDate').value;
+        const c = document.getElementById('fCls').value.toUpperCase();
+        const s = document.getElementById('fSub').value;
+        const n = document.getElementById('fName').value;
+
+        const filtered = adm.logs.filter(l => {
+            const p = l.classSub.split('-');
+            return (!d || l.date === d) && (!c || p[0].includes(c)) && (!s || p[1].includes(s)) && (!n || l.name.includes(n));
+        });
+
+        document.getElementById('adminLogBody').innerHTML = filtered.reverse().map(l => `
+            <tr>
+                <td>${l.date}</td><td>${l.classSub.split('-')[0]}</td><td>${l.classSub.split('-')[1]}</td>
+                <td>${l.name}</td><td>${l.item}</td>
+                <td><button class="btn-danger" style="padding:4px 8px; font-size:0.8em;" onclick="cancelLog('${l.id}','${l.date}','${l.classSub}','${l.item}')">取消</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function cancelLog(id, date, key, item) {
+        if(!confirm("確定取消？")) return;
+        db.admins[activeAdmin].logs = db.admins[activeAdmin].logs.filter(l => !(l.id === id && l.date === date && l.classSub === key && l.item === item));
+        save();
+        renderAdminLogs();
+    }
+
+    function exportCSV() {
+        const adm = db.admins[activeAdmin];
+        let csv = "\uFEFF日期,班別,科目,學號,姓名,項目\n";
+        adm.logs.forEach(l => {
+            const p = l.classSub.split('-');
+            csv += `${l.date},${p[0]},${p[1]},${l.id},${l.name},"${l.item}"\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `欠帶記錄_${activeAdmin}.csv`;
+        link.click();
+    }
+
+    // 科長記錄邏輯
+    let curKey = ""; let curAdm = "";
+    function loginMonitor() {
+        const pwd = document.getElementById('loginPwd').value.toUpperCase().trim();
+        let matches = [];
+        for (let aN in db.admins) {
+            for (let k in db.admins[aN].monitors) {
+                if (db.admins[aN].monitors[k].some(id => k.split('-')[0] + id === pwd)) {
+                    matches.push({ key: k, adm: aN });
+                }
+            }
+        }
+        if (matches.length === 0) return alert("驗證失敗");
+        if (matches.length === 1) startR(matches[0]);
+        else {
+            document.getElementById('monLogin').style.display = 'none';
+            document.getElementById('subChoice').style.display = 'block';
+            document.getElementById('subBtnGroup').innerHTML = matches.map(m => 
+                `<button class="btn btn-sub" style="margin:10px;" onclick='startR(${JSON.stringify(m)})'>${m.key}</button>`
+            ).join('');
+        }
+    }
+
+    function startR(m) {
+        curKey = m.key; curAdm = m.adm;
+        document.getElementById('monLogin').style.display = 'none';
+        document.getElementById('subChoice').style.display = 'none';
+        document.getElementById('recordContent').style.display = 'block';
+        document.getElementById('dutyTitle').innerText = `正在記錄：${curKey}`;
+        const students = db.admins[curAdm].classes[curKey];
+        document.getElementById('studentListArea').innerHTML = students.map((s, idx) => `
+            <div class="student-row" id="row_${idx}">
+                <strong>${s.id}. ${s.name}</strong>
+                <div>
+                    <label class="opt-label"><input type="checkbox" onchange="uUI(${idx})" class="chk_b"> 欠書</label>
+                    <label class="opt-label"><input type="checkbox" onchange="uUI(${idx})" class="chk_n"> 欠筆記</label>
+                    <label class="opt-label"><input type="checkbox" onchange="tO(${idx})"> 其他</label>
+                    <input type="text" id="ot_${idx}" style="display:none; margin-top:10px; width:90%;" oninput="uUI(${idx})">
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function uUI(i) {
+        const r = document.getElementById(`row_${i}`);
+        const b = document.querySelectorAll('.chk_b')[i].checked;
+        const n = document.querySelectorAll('.chk_n')[i].checked;
+        const o = document.getElementById(`ot_${i}`).value.trim();
+        (b || n || o) ? r.classList.add('is-missing') : r.classList.remove('is-missing');
+    }
+
+    function tO(i) {
+        const el = document.getElementById(`ot_${i}`);
+        el.style.display = (el.style.display === 'none' ? 'block' : 'none');
+        uUI(i);
+    }
+
+    function submitBatch() {
+        if(!confirm("確定提交？")) return;
+        const adm = db.admins[curAdm];
+        const students = adm.classes[curKey];
+        const today = new Date().toISOString().split('T')[0];
+        students.forEach((s, i) => {
+            let items = [];
+            if(document.querySelectorAll('.chk_b')[i].checked) items.push("欠書");
+            if(document.querySelectorAll('.chk_n')[i].checked) items.push("欠筆記");
+            let ot = document.getElementById(`ot_${i}`).value.trim();
+            if(ot) items.push(ot);
+            if(items.length > 0) adm.logs.push({ date: today, classSub: curKey, id: s.id, name: s.name, item: items.join(', ') });
+        });
+        save();
+        alert("提交成功");
+        location.reload();
+    }
+</script>
+</body>
+</html>
